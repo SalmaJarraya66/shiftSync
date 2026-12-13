@@ -1,104 +1,60 @@
-# shiftSync
+# ShiftSync
 
-### Smart Shift Scheduling for Small Businesses
+Shift scheduling API for small businesses: detects scheduling conflicts, flags shifts left uncovered by an absence, and suggests qualified, available replacements.
 
-ShiftSync is a smart scheduling platform designed to simplify employee shift management for small businesses. It helps managers organize schedules, detect conflicts, identify uncovered shifts, and find suitable replacements when employees are absent.
+## Context
 
-## 🚩 Problem
+Built as a team project (with Eya Ibdelli) exploring a scheduling tool for small businesses that currently manage shifts with spreadsheets and messaging apps. The full product plan — target market, pricing, financial projections — is in [`BUSINESS_CASE.md`](BUSINESS_CASE.md). This README covers the technical implementation.
 
-Many small businesses manage employee schedules using spreadsheets and messaging applications. This can lead to:
+## Architecture
 
-- Scheduling conflicts
-- Uncovered shifts
-- Time-consuming absence management
-- Inefficient communication between managers and employees
+The scheduling rules (conflict detection, uncovered-shift detection, replacement ranking) are implemented as a framework-free Java module (`com.shiftsync.domain`, `com.shiftsync.service.SchedulingEngine`), unit-tested independently of Spring. A thin Spring Boot layer (JPA entities, repositories, REST controllers) persists data and exposes the engine over HTTP. Separating the two means the actual business rules can be tested in milliseconds, with no application context or database required.
 
-## 💡 Solution
+```
+src/main/java/com/shiftsync/
+├── domain/       # Employee, Shift — plain Java, no framework
+├── service/      # SchedulingEngine (pure logic) + ShiftService (Spring adapter)
+├── entity/       # JPA entities
+├── repository/   # Spring Data repositories
+├── controller/   # REST endpoints
+├── dto/          # Request/response payloads
+└── config/       # Exception handling
+```
 
-ShiftSync centralizes employee scheduling into one platform.
+## Tech stack
 
-The application provides three main functionalities:
+Java 21 · Spring Boot 3.3 · Spring Data JPA · H2 (in-memory) · Maven · JUnit 4
 
-- **Conflict Detection:** Automatically identifies overlapping shifts.
-- **Uncovered Shift Detection:** Identifies shifts without assigned employees.
-- **Replacement Suggestions:** Suggests available and qualified employees to replace absent workers.
+## Running it
 
-## ⚙️ How It Works
+```bash
+mvn spring-boot:run
+```
 
-1. An employee reports an absence.
-2. The system detects the uncovered shift.
-3. Available and qualified employees are suggested.
-4. The manager selects a replacement.
-5. The schedule is automatically updated.
+The API starts on `http://localhost:8080`. An H2 console is available at `/h2-console` (JDBC URL `jdbc:h2:mem:shiftsync`) for inspecting the in-memory database while the app is running.
 
-## 🎯 Target Market
+## Running the tests
 
-ShiftSync targets small and medium-sized businesses, particularly:
+```bash
+mvn test
+```
 
-- Call centers
-- Restaurants
-- Retail stores
-- Small service businesses
+`SchedulingEngineTest` covers: overlap detection across an employee's shifts, uncovered-shift identification ordered by start time, skill-matched and availability-checked replacement suggestions ranked by current workload, and the input validation (rejecting a shift with no duration, refusing to suggest replacements for an already-covered shift).
 
-## 📱 Main Features
+## API
 
-### Manager Dashboard
-- Weekly employee schedule
-- Absence management
-- Shift conflict detection
-- Uncovered shift identification
-- Replacement assignment
+| Method | Endpoint                                   | Description                                      |
+|--------|---------------------------------------------|---------------------------------------------------|
+| GET    | `/api/employees`                            | List employees                                     |
+| POST   | `/api/employees`                            | Create an employee (`name`, `skills`)              |
+| GET    | `/api/shifts?businessId=`                   | List a business's shifts                           |
+| POST   | `/api/shifts`                               | Create a shift                                     |
+| POST   | `/api/shifts/{id}/report-absence`           | Mark a shift uncovered                             |
+| POST   | `/api/shifts/{id}/assign/{employeeId}`      | Assign an employee to a shift                      |
+| GET    | `/api/shifts/conflicts?businessId=`         | List overlapping-shift conflicts                   |
+| GET    | `/api/shifts/uncovered?businessId=`         | List uncovered shifts                              |
+| GET    | `/api/shifts/{id}/replacement-suggestions`  | Qualified, available employees for an uncovered shift |
 
-### Employee Mobile Application
-- View personal shifts
-- Report absences
-- Receive shift offers
-- Accept or decline replacement requests
+## Status
 
-## 💰 Business Model
-
-ShiftSync offers two subscription plans:
-
-- **Plan A:** 99 TND per business per month, for up to 25 employees.
-- **Plan B:** 5 TND per employee per month.
-
-## 📊 Market Opportunity
-
-The initial target market is Tunisia, focusing on businesses with approximately 6–99 employees.
-
-The estimated core target market is approximately 19,600 businesses.
-
-## 📈 Financial Projection
-
-The financial study estimates:
-
-| Year | Customers | Revenue |
-|---|---:|---:|
-| Year 1 | 30 | 36,000 TND |
-| Year 2 | 100 | 120,000 TND |
-| Year 3 | 220 | 264,000 TND |
-
-- Initial investment: 30,000 TND
-- Discount rate: 12%
-- Projected 3-year NPV: **+30,806 TND**
-
-## 🛡️ Risk Management
-
-Key risks include:
-
-- Low customer adoption
-- Competition from established scheduling platforms
-- Employee data privacy
-- Customer churn
-
-Potential mitigation strategies include affordable local pricing, simple onboarding, multilingual interfaces, secure data management, and customer support.
-
-## 🚀 Project Objective
-
-Our objective is to provide small businesses with a simple, affordable, and efficient scheduling solution that reduces administrative workload and improves workforce organization.
-
----
-
-**Project:** ShiftSync  
-**Team:** Eya Ibdelli & Salma Jareya  
-**Class:** 3IM1
+Core scheduling engine complete and tested. Not yet built: authentication, the employee-facing mobile app described in the business case, and a persistent (non-H2) database for production use.
